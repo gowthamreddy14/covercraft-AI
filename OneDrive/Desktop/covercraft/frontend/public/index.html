@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CoverCraft AI — Cover Letter Generator & ATS Scorer</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+<!-- ══════════════ HEADER ══════════════ -->
+<header class="header">
+  <div class="header-inner">
+    <div class="logo">Cover<span>Craft</span> <em>AI</em></div>
+    <div class="header-right">
+      <div class="api-pill" id="api-pill">
+        <div class="api-dot" id="api-dot"></div>
+        <span id="api-pill-text">No API Key</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="UI.openApiModal()">⚙ Configure</button>
+      <button class="btn btn-ghost btn-sm" onclick="Auth.logout()" style="color: #ef4444;">Logout</button>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════ API MODAL ══════════════ -->
+<div class="modal-overlay" id="api-modal" onclick="UI.closeApiModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⚙ API Configuration</h2>
+      <button class="modal-close" onclick="UI.closeApiModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-desc">
+        Your Gemini API key is stored only in your browser session and sent to the server per-request.
+        It is never permanently stored on the server.
+      </p>
+      <div class="form-group">
+        <label>Gemini API Key</label>
+        <div class="input-row">
+          <input type="password" id="api-key-input" placeholder="AIza..." autocomplete="off"/>
+          <button class="btn btn-sm btn-primary" onclick="API.validateKey()">Test Key</button>
+        </div>
+        <span class="field-hint">
+          Get your free key at
+          <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio ↗</a>
+        </span>
+      </div>
+      <div class="info-box" id="api-info-box" style="display:none;"></div>
+      <div class="modal-note">
+        <strong>No key?</strong> You can still use the <strong>Manual Builder</strong>
+        and the local ATS analyzer without any API key.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="UI.closeApiModal()">Close</button>
+      <button class="btn btn-primary" onclick="API.saveKey()">Save & Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ MAIN ══════════════ -->
+<main class="main">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-tag">✦ AI-Powered Career Tools</div>
+    <h1 class="hero-title">
+      Land Your Dream Job<br/>
+      <span>with a Perfect Cover Letter</span>
+    </h1>
+    <p class="hero-sub">
+      AI-generated, ATS-optimized cover letters in seconds.
+      Upload your resume or fill in your profile — we handle the rest.
+    </p>
+  </section>
+
+  <!-- TABS -->
+  <div class="tabs-wrap">
+    <div class="tabs" role="tablist">
+      <button class="tab active" role="tab" onclick="UI.switchTab('cover', this)">
+        <span class="tab-icon">✉</span> Cover Letter
+      </button>
+      <button class="tab" role="tab" onclick="UI.switchTab('ats', this)">
+        <span class="tab-icon">📊</span> ATS Score
+      </button>
+    </div>
+  </div>
+
+  <!-- ════════ TAB: COVER LETTER ════════ -->
+  <section class="tab-section active" id="tab-cover">
+    <div class="two-col">
+
+      <!-- LEFT: INPUTS -->
+      <div class="col-input">
+
+        <!-- Step 1: Resume -->
+        <div class="step-card">
+          <div class="step-header">
+            <div class="step-num">1</div>
+            <div>
+              <div class="step-title">Your Resume / Profile</div>
+              <div class="step-desc">Upload a file or fill in your details manually</div>
+            </div>
+          </div>
+
+          <div class="mode-toggle-row">
+            <span class="mode-label" id="mode-label-upload" style="color:var(--accent);">📁 Upload File</span>
+            <button class="toggle-switch" id="profile-toggle" onclick="UI.toggleProfileMode()" aria-label="Toggle profile mode"></button>
+            <span class="mode-label" id="mode-label-fill">✍ Fill Manually</span>
+          </div>
+
+          <!-- Upload Mode -->
+          <div id="upload-mode">
+            <div class="drop-zone" id="drop-zone" onclick="document.getElementById('resume-file').click()">
+              <input type="file" id="resume-file" accept=".pdf,.txt,.doc,.docx" style="display:none" onchange="Resume.handleUpload(this)"/>
+              <div class="drop-icon">📄</div>
+              <div class="drop-text"><strong>Drop your resume here</strong></div>
+              <div class="drop-sub">PDF, TXT, DOC, DOCX · Max 5 MB</div>
+              <div class="drop-file" id="drop-file-name" style="display:none;"></div>
+            </div>
+            <div class="form-group mt-12">
+              <label>Resume Text <span class="hint">(auto-filled after upload, or paste manually)</span></label>
+              <textarea id="resume-text" rows="5" placeholder="Paste your resume content here..."></textarea>
+            </div>
+          </div>
+
+          <!-- Manual Fill Mode -->
+          <div id="fill-mode" style="display:none;">
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Full Name <span class="req">*</span></label>
+                <input type="text" id="p-name" placeholder="Alex Johnson"/>
+              </div>
+              <div class="form-group">
+                <label>Email <span class="req">*</span></label>
+                <input type="email" id="p-email" placeholder="alex@email.com"/>
+              </div>
+              <div class="form-group">
+                <label>Phone</label>
+                <input type="tel" id="p-phone" placeholder="+1 (555) 000-0000"/>
+              </div>
+              <div class="form-group">
+                <label>Location</label>
+                <input type="text" id="p-location" placeholder="Chicago, IL"/>
+              </div>
+              <div class="form-group full">
+                <label>Current / Recent Job Title <span class="req">*</span></label>
+                <input type="text" id="p-jobtitle" placeholder="Senior Software Engineer"/>
+              </div>
+              <div class="form-group full">
+                <label>Key Skills <span class="hint">(comma-separated)</span></label>
+                <input type="text" id="p-skills" placeholder="React, Node.js, Leadership, Agile..."/>
+              </div>
+              <div class="form-group full">
+                <label>Notable Achievements</label>
+                <textarea id="p-achievements" rows="3"
+                  placeholder="e.g. Led team of 8, increased revenue 23%, shipped 3 products..."></textarea>
+              </div>
+              <div class="form-group">
+                <label>Years of Experience</label>
+                <input type="text" id="p-years" placeholder="5 years"/>
+              </div>
+              <div class="form-group">
+                <label>Education</label>
+                <input type="text" id="p-edu" placeholder="B.Sc Computer Science, MIT"/>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Job Details -->
+        <div class="step-card">
+          <div class="step-header">
+            <div class="step-num">2</div>
+            <div>
+              <div class="step-title">Job Details</div>
+              <div class="step-desc">Tell us about the role you're applying for</div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Job Title <span class="req">*</span></label>
+              <input type="text" id="j-title" placeholder="Product Manager"/>
+            </div>
+            <div class="form-group">
+              <label>Company Name <span class="req">*</span></label>
+              <input type="text" id="j-company" placeholder="Acme Corp"/>
+            </div>
+            <div class="form-group">
+              <label>Hiring Manager <span class="hint">(optional)</span></label>
+              <input type="text" id="j-manager" placeholder="Mr. Richardson"/>
+            </div>
+            <div class="form-group">
+              <label>Tone</label>
+              <select id="j-tone">
+                <option value="professional">Professional</option>
+                <option value="enthusiastic">Enthusiastic</option>
+                <option value="formal">Formal</option>
+                <option value="creative">Creative & Engaging</option>
+                <option value="concise">Concise & Direct</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label>Job Description <span class="hint">(paste full JD for best results)</span></label>
+              <textarea id="j-desc" rows="5" placeholder="Paste the complete job description here..."></textarea>
+            </div>
+            <div class="form-group full">
+              <label>Why This Company? <span class="hint">(optional)</span></label>
+              <textarea id="j-why" rows="2" placeholder="What excites you about their mission or culture?"></textarea>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn-primary btn-lg" id="btn-ai-gen" onclick="Letter.generateAI()">
+              <span class="btn-icon">✨</span> Generate with AI
+            </button>
+            <button class="btn btn-secondary" onclick="UI.toggleManualEditor()">
+              <span class="btn-icon">✍</span> Build Manually
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 3: Manual Editor (hidden by default) -->
+        <div class="step-card" id="manual-editor" style="display:none;">
+          <div class="step-header">
+            <div class="step-num" style="background:var(--surface2);color:var(--muted);">✍</div>
+            <div>
+              <div class="step-title">Manual Builder</div>
+              <div class="step-desc">Compose each section yourself — perfect when AI is unavailable</div>
+            </div>
+          </div>
+          <div class="form-grid single">
+            <div class="form-group">
+              <label>Your Name & Contact (Header)</label>
+              <input type="text" id="m-header" placeholder="Jane Doe | jane@email.com | (555) 123-4567 | New York, NY"/>
+            </div>
+            <div class="form-group">
+              <label>Date</label>
+              <input type="text" id="m-date"/>
+            </div>
+            <div class="form-group">
+              <label>Salutation / Greeting</label>
+              <input type="text" id="m-salutation" placeholder="Dear Mr. Richardson,"/>
+            </div>
+            <div class="form-group">
+              <label>Paragraph 1 — Introduction</label>
+              <textarea id="m-intro" rows="3" placeholder="I am writing to apply for the [Job Title] at [Company]..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>Paragraph 2 — Qualifications & Experience</label>
+              <textarea id="m-quals" rows="4" placeholder="My experience as a [role] has prepared me through..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>Paragraph 3 — Values & Cultural Fit</label>
+              <textarea id="m-values" rows="3" placeholder="I respect [Company]'s mission and look forward to..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>Paragraph 4 — Call to Action</label>
+              <textarea id="m-closing" rows="2" placeholder="Thank you for considering me. I look forward to discussing..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>Sign-Off</label>
+              <input type="text" id="m-signoff" placeholder="Best regards, Jane Doe"/>
+            </div>
+          </div>
+          <div class="action-row">
+            <button class="btn btn-primary" onclick="Letter.buildManual()">
+              <span class="btn-icon">📝</span> Build Letter
+            </button>
+            <button class="btn btn-ghost btn-sm" id="btn-ai-improve" onclick="Letter.improveManual()" style="display:none;">
+              ✨ Improve with AI
+            </button>
+          </div>
+        </div>
+
+      </div><!-- /col-input -->
+
+      <!-- RIGHT: OUTPUT -->
+      <div class="col-output">
+        <div class="output-card" id="output-card">
+
+          <!-- Placeholder -->
+          <div class="output-placeholder" id="output-placeholder">
+            <div class="placeholder-icon">✉</div>
+            <div class="placeholder-title">Your cover letter will appear here</div>
+            <div class="placeholder-sub">Fill in your details and click
+              <strong>Generate with AI</strong> or <strong>Build Manually</strong></div>
+          </div>
+
+          <!-- Result -->
+          <div id="output-content" style="display:none;">
+            <div class="output-toolbar">
+              <div class="output-badge" id="output-badge">AI Generated</div>
+              <div class="output-actions">
+                <button class="tool-btn" onclick="Letter.copy()">📋 Copy</button>
+                <button class="tool-btn" onclick="Letter.download()">⬇ .txt</button>
+                <button class="tool-btn" onclick="Letter.clear()">✕ Clear</button>
+              </div>
+            </div>
+            <div class="output-text" id="output-text"></div>
+          </div>
+
+          <!-- Loading -->
+          <div class="output-loading" id="output-loading" style="display:none;">
+            <div class="spinner-large"></div>
+            <div class="loading-text">Crafting your personalized letter...</div>
+            <div class="loading-sub">Analyzing your profile against the job requirements</div>
+          </div>
+
+        </div>
+
+        <!-- Tips -->
+        <div class="tips-card">
+          <div class="tips-title">💡 Cover Letter Tips</div>
+          <ul class="tips-list">
+            <li>Paste the full job description for ATS-optimized output</li>
+            <li>Include specific metrics in your profile (%, $, numbers)</li>
+            <li>Name the hiring manager when possible — it shows research</li>
+            <li>Tailor each letter per application for best results</li>
+          </ul>
+        </div>
+      </div><!-- /col-output -->
+
+    </div><!-- /two-col -->
+  </section>
+
+  <!-- ════════ TAB: ATS SCORE ════════ -->
+  <section class="tab-section" id="tab-ats">
+    <div class="two-col">
+
+      <!-- LEFT: ATS INPUTS -->
+      <div class="col-input">
+        <div class="step-card">
+          <div class="step-header">
+            <div class="step-num">1</div>
+            <div>
+              <div class="step-title">Upload or Paste Resume</div>
+              <div class="step-desc">We'll analyze it against the job description</div>
+            </div>
+          </div>
+          <div class="drop-zone" id="ats-drop-zone" onclick="document.getElementById('ats-file').click()">
+            <input type="file" id="ats-file" accept=".pdf,.txt,.doc,.docx" style="display:none" onchange="ATS.handleUpload(this)"/>
+            <div class="drop-icon">📁</div>
+            <div class="drop-text"><strong>Drop resume here</strong></div>
+            <div class="drop-sub">PDF, TXT, DOC, DOCX</div>
+            <div class="drop-file" id="ats-file-name" style="display:none;"></div>
+          </div>
+          <div class="form-group mt-12">
+            <label>Resume Text</label>
+            <textarea id="ats-resume" rows="7" placeholder="Paste your resume content here..."></textarea>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <div class="step-num">2</div>
+            <div>
+              <div class="step-title">Job Description</div>
+              <div class="step-desc">Paste the complete job posting for accurate scoring</div>
+            </div>
+          </div>
+          <textarea id="ats-jd" rows="8" placeholder="Paste the full job description here..."></textarea>
+          <div class="action-row mt-12">
+            <button class="btn btn-primary btn-lg" onclick="ATS.analyze()">
+              <span class="btn-icon">📊</span> Analyze ATS Score
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: ATS RESULT -->
+      <div class="col-output">
+        <div class="output-card" id="ats-output-card">
+
+          <!-- Placeholder -->
+          <div class="output-placeholder" id="ats-placeholder">
+            <div class="placeholder-icon">📊</div>
+            <div class="placeholder-title">ATS analysis will appear here</div>
+            <div class="placeholder-sub">Paste your resume and job description, then click <strong>Analyze</strong></div>
+          </div>
+
+          <!-- Result -->
+          <div id="ats-result" style="display:none;">
+            <div class="ats-top">
+              <div class="score-ring-wrap">
+                <div class="score-ring">
+                  <svg viewBox="0 0 120 120" width="120" height="120">
+                    <circle class="ring-bg" cx="60" cy="60" r="50"/>
+                    <circle class="ring-fill" id="ring-fill" cx="60" cy="60" r="50"
+                      stroke-dasharray="314.2" stroke-dashoffset="314.2"/>
+                  </svg>
+                  <div class="ring-center">
+                    <span class="ring-num" id="ring-num">0</span>
+                    <span class="ring-denom">/100</span>
+                  </div>
+                </div>
+                <div class="ring-label" id="ring-label">ATS Score</div>
+                <div class="ring-source" id="ring-source"></div>
+              </div>
+
+              <div class="score-bars">
+                <div class="score-bar-item">
+                  <div class="sbi-label">Keyword Match <span id="s-kw">—</span></div>
+                  <div class="bar-track"><div class="bar-fill kw" id="b-kw"></div></div>
+                </div>
+                <div class="score-bar-item">
+                  <div class="sbi-label">Relevance <span id="s-rel">—</span></div>
+                  <div class="bar-track"><div class="bar-fill rel" id="b-rel"></div></div>
+                </div>
+                <div class="score-bar-item">
+                  <div class="sbi-label">Experience Match <span id="s-exp">—</span></div>
+                  <div class="bar-track"><div class="bar-fill exp" id="b-exp"></div></div>
+                </div>
+                <div class="score-bar-item">
+                  <div class="sbi-label">Formatting <span id="s-fmt">—</span></div>
+                  <div class="bar-track"><div class="bar-fill fmt" id="b-fmt"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ats-summary" id="ats-summary" style="display:none;"></div>
+
+            <div class="kw-section">
+              <div class="kw-block">
+                <div class="kw-title">✅ Matched Keywords</div>
+                <div class="kw-tags" id="kw-matched"></div>
+              </div>
+              <div class="kw-block">
+                <div class="kw-title">❌ Missing Keywords</div>
+                <div class="kw-tags" id="kw-missing"></div>
+              </div>
+            </div>
+
+            <div class="suggestions-section">
+              <div class="sugg-title">💡 How to Improve</div>
+              <ol class="sugg-list" id="sugg-list"></ol>
+            </div>
+          </div>
+
+          <!-- Loading -->
+          <div class="output-loading" id="ats-loading" style="display:none;">
+            <div class="spinner-large"></div>
+            <div class="loading-text">Analyzing your resume...</div>
+            <div class="loading-sub">Comparing against job requirements</div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script src="js/auth.js"></script>
+<script>
+  // Enforce authentication before loading the rest of the app
+  Auth.checkAuth();
+</script>
+<script src="js/api.js"></script>
+<script src="js/resume.js"></script>
+<script src="js/letter.js"></script>
+<script src="js/ats.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
